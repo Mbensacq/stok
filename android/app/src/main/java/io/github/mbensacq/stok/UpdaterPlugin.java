@@ -22,6 +22,8 @@ import java.net.URL;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Mise à jour de l'appli depuis les releases GitHub :
@@ -33,6 +35,8 @@ public class UpdaterPlugin extends Plugin {
 
     private static final String ALLOWED_PREFIX = "https://github.com/Mbensacq/stok/releases/";
     private static final long MAX_BYTES = 100L * 1024 * 1024;
+    private static final String LATEST_URL = "https://github.com/Mbensacq/stok/releases/latest";
+    private static final Pattern TAG = Pattern.compile("/releases/tag/(v[0-9.]+)$");
 
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private final AtomicBoolean busy = new AtomicBoolean(false);
@@ -50,6 +54,38 @@ public class UpdaterPlugin extends Plugin {
         } catch (Exception e) {
             call.reject("Version introuvable", e);
         }
+    }
+
+    /**
+     * Dernière version publiée, lue dans la redirection de la page « latest » de GitHub.
+     * Pas d'API (limitée à 60 requêtes par heure et par IP, vite atteinte sur les réseaux mobiles), pas de CORS.
+     */
+    @PluginMethod
+    public void latest(PluginCall call) {
+        executor.execute(() -> {
+            HttpURLConnection conn = null;
+            try {
+                conn = (HttpURLConnection) new URL(LATEST_URL).openConnection();
+                conn.setInstanceFollowRedirects(false);
+                conn.setRequestMethod("HEAD");
+                conn.setConnectTimeout(15000);
+                conn.setReadTimeout(15000);
+                int code = conn.getResponseCode();
+                String loc = conn.getHeaderField("Location");
+                if (code < 300 || code >= 400 || loc == null) throw new IOException("réponse " + code);
+                Matcher m = TAG.matcher(loc);
+                if (!m.find()) throw new IOException("aucune version publiée");
+                String tag = m.group(1);
+                JSObject ret = new JSObject();
+                ret.put("tag", tag);
+                ret.put("url", ALLOWED_PREFIX + "download/" + tag + "/stok.apk");
+                call.resolve(ret);
+            } catch (Exception e) {
+                call.reject(e.getMessage() == null ? e.toString() : e.getMessage(), e);
+            } finally {
+                if (conn != null) conn.disconnect();
+            }
+        });
     }
 
     @PluginMethod

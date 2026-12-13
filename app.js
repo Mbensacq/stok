@@ -781,27 +781,36 @@ async function loadAppInfo() {
   try { appInfo = await plugin('Updater').info(); } catch { appInfo = null; }
   return appInfo;
 }
+// Dernière release : d'abord en natif (sans API ni CORS), sinon par l'API GitHub.
+async function latestRelease() {
+  try {
+    const r = await plugin('Updater').latest();
+    if (r?.tag) return r;
+  } catch { /* version de l'appli sans cette méthode, ou réseau */ }
+  const r = await fetch(RELEASE_API, { headers: { Accept: 'application/vnd.github+json' }, cache: 'no-store' });
+  if (!r.ok) throw new Error(`GitHub ${r.status}`);
+  const rel = await r.json();
+  const asset = (rel.assets || []).find(x => x.name === 'stok.apk');
+  return { tag: rel.tag_name, url: asset?.browser_download_url };
+}
 async function checkUpdate(manual = false) {
   if (!NATIVE) return;
   lastCheck = Date.now();
   try {
     const info = await loadAppInfo();
     if (!info) throw new Error('version inconnue');
-    const r = await fetch(RELEASE_API, { headers: { Accept: 'application/vnd.github+json' }, cache: 'no-store' });
-    if (!r.ok) throw new Error(`GitHub ${r.status}`);
-    const rel = await r.json();
-    const m = /^v\d+\.\d+\.(\d+)$/.exec(rel.tag_name || '');
-    const asset = (rel.assets || []).find(a => a.name === 'stok.apk');
-    if (m && asset && int(m[1]) > Number(info.versionCode)) {
-      update = { code: int(m[1]), name: rel.tag_name.slice(1), url: asset.browser_download_url };
+    const rel = await latestRelease();
+    const m = /^v\d+\.\d+\.(\d+)$/.exec(rel.tag || '');
+    if (m && rel.url && int(m[1]) > Number(info.versionCode)) {
+      update = { code: int(m[1]), name: rel.tag.slice(1), url: rel.url };
       showUpdateBar();
     } else {
       update = null;
       showUpdateBar();
       if (manual) toast('Stok est à jour.');
     }
-  } catch {
-    if (manual) toast('Vérification impossible : vérifie la connexion.');
+  } catch (e) {
+    if (manual) toast(`Vérification impossible (${String(e?.message || e).slice(0, 80)}).`);
   }
   if (route() === 'reglages') render();
 }
