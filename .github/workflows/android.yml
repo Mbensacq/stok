@@ -1,0 +1,75 @@
+name: APK Android
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['README.md']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apk
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Vérifier la clé de signature
+        id: key
+        env:
+          KS: ${{ secrets.STOK_KEYSTORE_BASE64 }}
+          PW: ${{ secrets.STOK_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KS" ] || [ -z "$PW" ]; then
+            echo "::warning::Secrets STOK_KEYSTORE_BASE64 et STOK_KEYSTORE_PASSWORD absents : APK non construit (voir README)."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "$KS" | base64 -d > "$RUNNER_TEMP/stok.jks"
+            echo "STOK_KEYSTORE_PATH=$RUNNER_TEMP/stok.jks" >> "$GITHUB_ENV"
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-node@v4
+        if: steps.key.outputs.ok == 'true'
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        if: steps.key.outputs.ok == 'true'
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - uses: android-actions/setup-android@v3
+        if: steps.key.outputs.ok == 'true'
+
+      - name: Construire l'APK signé
+        if: steps.key.outputs.ok == 'true'
+        env:
+          STOK_KEYSTORE_PASSWORD: ${{ secrets.STOK_KEYSTORE_PASSWORD }}
+        run: |
+          export STOK_VERSION_CODE=$((GITHUB_RUN_NUMBER + 1))
+          echo "CODE=$STOK_VERSION_CODE" >> "$GITHUB_ENV"
+          npm ci
+          npm run build:web
+          npx cap sync android
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/stok.apk"
+
+      - name: Publier la version
+        if: steps.key.outputs.ok == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v1.0.$CODE" stok.apk \
+            --title "Stok 1.0.$CODE" \
+            --notes "APK Android. Installer par-dessus la version précédente : les données sont conservées."

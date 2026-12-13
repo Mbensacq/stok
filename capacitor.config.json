@@ -1,0 +1,15 @@
+{
+  "appId": "io.github.mbensacq.stok",
+  "appName": "Stok",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": false
+  },
+  "backgroundColor": "#e7e4df",
+  "plugins": {
+    "SystemBars": {
+      "style": "DARK",
+      "insetsHandling": "css"
+    }
+  }
+}

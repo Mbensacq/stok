@@ -1,0 +1,14 @@
+{
+  "name": "Caisse et stock de stand",
+  "short_name": "Stand",
+  "description": "Caisse, stock et préparation de convention pour stands d'artistes.",
+  "lang": "fr",
+  "start_url": "./#caisse",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#e7e4df",
+  "theme_color": "#141210",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

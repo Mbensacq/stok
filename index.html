@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Caisse et stock de stand</title>
+<meta name="claude:search" content="Application web de caisse et de gestion de stock pour un stand de convention. On y saisit catégories, produits, prix et lots, on compose un ticket en touchant les produits pour obtenir le total à encaisser, et le stock se met à jour. Elle prépare aussi la liste des quantités à refaire avant une convention, affiche une carte des prix et un bilan des ventes. Interface sobre sur fond pierre, noir et rouge brique, proche d'un logiciel de point de vente.">
+<meta name="theme-color" content="#141210">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><strong id="shopName">Mon stand</strong><span id="convName"></span></div>
+  <nav id="nav" aria-label="Sections">
+    <a href="#caisse">Caisse</a>
+    <a href="#stock">Stock</a>
+    <a href="#catalogue">Catalogue</a>
+    <a href="#carte">Carte</a>
+    <a href="#bilan">Bilan</a>
+    <a href="#reglages">Réglages</a>
+  </nav>
+</header>
+<main id="view"><p class="empty">Chargement…</p></main>
+<dialog id="dlg"><form method="dialog" id="dlgForm" novalidate></form></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="app.js"></script>
+</body>
+</html>
