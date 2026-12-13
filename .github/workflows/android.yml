@@ -16,7 +16,7 @@ jobs:
   apk:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Vérifier la clé de signature
         id: key
@@ -28,18 +28,25 @@ jobs:
             echo "::warning::Secrets STOK_KEYSTORE_BASE64 et STOK_KEYSTORE_PASSWORD absents : APK non construit (voir README)."
             echo "ok=false" >> "$GITHUB_OUTPUT"
           else
-            echo "$KS" | base64 -d > "$RUNNER_TEMP/stok.jks"
+            if ! printf '%s' "$KS" | tr -d ' \r\n\t' | base64 -d > "$RUNNER_TEMP/stok.jks" 2>/dev/null; then
+              echo "::error::STOK_KEYSTORE_BASE64 n'est pas du base64 valide : colle le contenu complet de stok-release.jks.base64.txt."
+              exit 1
+            fi
+            if ! keytool -list -keystore "$RUNNER_TEMP/stok.jks" -storepass "$PW" -alias stok > /dev/null 2>&1; then
+              echo "::error::Clé illisible : vérifie STOK_KEYSTORE_PASSWORD et le contenu de STOK_KEYSTORE_BASE64."
+              exit 1
+            fi
             echo "STOK_KEYSTORE_PATH=$RUNNER_TEMP/stok.jks" >> "$GITHUB_ENV"
             echo "ok=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         if: steps.key.outputs.ok == 'true'
         with:
           node-version: 24
           cache: npm
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         if: steps.key.outputs.ok == 'true'
         with:
           distribution: temurin
