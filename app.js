@@ -740,7 +740,11 @@ function editConv(id, thenActivate = false) {
 
 /* ---------- Vue : Réglages ---------- */
 function vReglages() {
-  return `<h1 style="margin-bottom:18px">Réglages</h1>
+  const appPanel = NATIVE ? `<div class="panel" style="margin-bottom:16px"><h2 style="margin-bottom:6px">Application</h2>
+      <p class="note">Version installée : ${appInfo ? esc(appInfo.versionName) : '…'}${update ? ` · version ${esc(update.name)} disponible` : ''}</p>
+      <div class="bar" style="margin-top:12px">${update ? '<button type="button" class="btn go" data-a="update">Mettre à jour</button>' : ''}<button type="button" class="btn" data-a="checkupd">Rechercher une mise à jour</button></div></div>` : '';
+  if (NATIVE && !appInfo) loadAppInfo().then(i => { if (i && route() === 'reglages') render(); });
+  return `<h1 style="margin-bottom:18px">Réglages</h1>${appPanel}
     <div class="panel" style="margin-bottom:16px"><label style="display:grid;gap:6px;font-weight:600">Nom du stand<input id="shopInput" maxlength="60" value="${esc(S.shop)}"></label></div>
     <div class="panel" style="margin-bottom:16px"><h2 style="margin-bottom:6px">Sauvegarde et partage</h2>
       <p class="note">${NATIVE
@@ -767,6 +771,70 @@ function importText(text) {
   const n = normalize(d);
   ask('Remplacer les données ?', `Le fichier contient ${plural(n.products.length, 'produit', 'produits')}, ${plural(n.lots.length, 'lot', 'lots')} et ${plural(n.sales.length, 'vente', 'ventes')}. Tes données actuelles seront remplacées.`, 'Remplacer')
     .then(ok => { if (ok) commit('Données importées', () => { S = n; }); });
+}
+
+/* ---------- Mises à jour de l'APK ---------- */
+const RELEASE_API = 'https://api.github.com/repos/Mbensacq/stok/releases/latest';
+let appInfo = null, update = null, updating = false, lastCheck = 0;
+async function loadAppInfo() {
+  if (!NATIVE || appInfo) return appInfo;
+  try { appInfo = await plugin('Updater').info(); } catch { appInfo = null; }
+  return appInfo;
+}
+async function checkUpdate(manual = false) {
+  if (!NATIVE) return;
+  lastCheck = Date.now();
+  try {
+    const info = await loadAppInfo();
+    if (!info) throw new Error('version inconnue');
+    const r = await fetch(RELEASE_API, { headers: { Accept: 'application/vnd.github+json' }, cache: 'no-store' });
+    if (!r.ok) throw new Error(`GitHub ${r.status}`);
+    const rel = await r.json();
+    const m = /^v\d+\.\d+\.(\d+)$/.exec(rel.tag_name || '');
+    const asset = (rel.assets || []).find(a => a.name === 'stok.apk');
+    if (m && asset && int(m[1]) > Number(info.versionCode)) {
+      update = { code: int(m[1]), name: rel.tag_name.slice(1), url: asset.browser_download_url };
+      showUpdateBar();
+    } else {
+      update = null;
+      showUpdateBar();
+      if (manual) toast('Stok est à jour.');
+    }
+  } catch {
+    if (manual) toast('Vérification impossible : vérifie la connexion.');
+  }
+  if (route() === 'reglages') render();
+}
+function showUpdateBar(text) {
+  const bar = $('#updbar');
+  if (!update) { bar.hidden = true; return; }
+  bar.hidden = false;
+  bar.innerHTML = `<span>${esc(text || `Nouvelle version ${update.name} disponible`)}</span>${updating ? '' : '<button type="button" data-a="update">Mettre à jour</button>'}`;
+}
+async function doUpdate() {
+  if (!update || updating) return;
+  const U = plugin('Updater');
+  updating = true;
+  showUpdateBar('Téléchargement…');
+  let sub = null;
+  try { sub = await U.addListener('progress', p => showUpdateBar(`Téléchargement… ${p.percent} %`)); } catch { /* pas de progression */ }
+  try {
+    const r = await U.install({ url: update.url });
+    if (r?.status === 'permission') {
+      toast('Autorise « Installer des applis inconnues » pour Stok, reviens, puis touche à nouveau « Mettre à jour ».');
+      updating = false;
+      showUpdateBar();
+    } else {
+      showUpdateBar('Confirme l’installation dans la fenêtre d’Android.');
+      setTimeout(() => { updating = false; showUpdateBar(); }, 15000);
+    }
+  } catch (e) {
+    updating = false;
+    showUpdateBar();
+    toast(String(e?.message || 'Mise à jour impossible.'));
+  } finally {
+    try { await sub?.remove(); } catch { /* déjà retiré */ }
+  }
 }
 
 /* ---------- Rendu et navigation ---------- */
@@ -866,6 +934,8 @@ const A = {
       setTimeout(() => importText(t));
     });
   },
+  update: () => doUpdate(),
+  checkupd: () => checkUpdate(true),
   wipesales: async () => {
     if (!await ask('Effacer toutes les ventes ?', `${plural(S.sales.length, 'vente sera effacée', 'ventes seront effacées')}. Le stock reste tel quel.`, 'Effacer')) return;
     commit('Ventes effacées', () => { S.sales = []; });
@@ -929,6 +999,12 @@ document.addEventListener('change', e => {
 
 render();
 save();
+if (NATIVE) {
+  setTimeout(() => checkUpdate(false), 1500);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && !updating && Date.now() - lastCheck > 3600e3) checkUpdate(false);
+  });
+}
 
 if (!NATIVE && 'serviceWorker' in navigator && location.protocol === 'https:') {
   try { navigator.serviceWorker.register('sw.js').catch(() => {}); } catch { /* non disponible dans ce cadre */ }

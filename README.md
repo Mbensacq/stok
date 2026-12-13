@@ -32,6 +32,8 @@ L'appli existe aussi en APK (dossier `android/`, projet Capacitor). Les données
 Dernière version : <https://github.com/Mbensacq/stok/releases/latest/download/stok.apk>
 (sur le téléphone : autoriser l'installation d'applis inconnues pour le navigateur ou l'appli Fichiers).
 
+L'appli vérifie au lancement s'il existe une version plus récente dans Releases. Si oui, un bandeau « Mettre à jour » télécharge l'APK et ouvre l'installateur Android. La première fois, Android demande d'autoriser Stok à installer des applis. Chaque installation reste confirmée par l'utilisateur, et seul un APK signé avec la même clé est accepté.
+
 ### Construction automatique
 
 À chaque push sur `main`, GitHub Actions construit un APK signé et le publie dans Releases. Il faut une seule fois ajouter deux secrets (Settings > Secrets and variables > Actions) :
